@@ -1,0 +1,13 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: filename, datatype: string}
+# - {name: instrument, datatype: string}
+# - {name: arm, datatype: string}
+# - {name: spectrograph, datatype: int64}
+# schema: astropy-2.0
+filename instrument arm spectrograph
+h4Persistence1DBasicModel_delay1_00_n1.fits PFS n 1
+h4Persistence1DBasicModel_delay1_00_n2.fits PFS n 2
+h4Persistence1DBasicModel_delay1_00_n3.fits PFS n 3
+h4Persistence1DBasicModel_delay1_00_n4.fits PFS n 4
