@@ -8,11 +8,11 @@ Input, one file per camera, ``<inputDir>/final3_<camera>.npz``:
   E g(E), with E in e- of the camera gains, and ln g = 0 at 1000 e-.
 
 Output: ``curated/pfs/linearizer/<camera>/<validStart>.yaml``, an ip_isr ``Linearizer`` with ``linearityType``
-``Spline`` in ADU of the camera gains. ln g is interpolated in ln E (PCHIP) onto `N_NODES` levels; the nodes
-are the observed levels x and the values the correction x - x / g, which ``LinearizeSpline`` subtracts from x.
-ln g is held at its first and last measured values
-outside the measured range; the nodes run from 0 to `TOP_ELECTRONS`, above saturation, because the spline
-input is clipped to the node range.
+``Spline`` and ``linearityUnits`` ``electron``: the nodes apply to images in e- of the camera gains, and gains
+passed to ``applyLinearity`` are ignored. ln g is interpolated in ln E (PCHIP) onto `N_NODES` levels; the
+nodes are the observed levels x and the values the correction x - x / g, which ``LinearizeSpline`` subtracts
+from x. ln g is held at its first and last measured values outside the measured range; the nodes run from 0
+to `TOP_ELECTRONS`, above saturation, because the spline input is clipped to the node range.
 
 Usage: makePfsLinearizers.py inputDir [camera ...]
 """
@@ -43,7 +43,7 @@ def interpolant(grid, lnG):
     return PchipInterpolator(np.log(grid[ok]), lnG[ok]), grid[ok][0], grid[ok][-1]
 
 
-def nodes(grid, lnG, gain):
+def nodes(grid, lnG):
     """Spline nodes of one amp.
 
     Parameters
@@ -52,24 +52,22 @@ def nodes(grid, lnG, gain):
         Levels E [e-].
     lnG : `numpy.ndarray`, shape ``(nLevel,)``
         ln g(E) [%], NaN where unmeasured.
-    gain : `float`
-        Camera gain [e-/ADU].
 
     Returns
     -------
     centers, values : `numpy.ndarray`
-        Observed levels x and corrections x - x / g [ADU], starting at (0, 0).
+        Observed levels x and corrections x - x / g [e-], starting at (0, 0).
     """
     curve, low, high = interpolant(grid, lnG)
     measured = np.exp(np.linspace(np.log(low), np.log(high), N_NODES))
     E = np.concatenate([LOW_ELECTRONS, measured, TOP_ELECTRONS])
     g = np.exp(curve(np.log(np.clip(E, low, high))) / 100)
-    x = E * g / gain
+    x = E * g
     return np.concatenate([[0.0], x]), np.concatenate([[0.0], x - x / g])
 
 
-def check(centers, values, grid, lnG, gain):
-    """Relative error of `LinearizeSpline` against E / gain over the measured levels.
+def check(centers, values, grid, lnG):
+    """Relative error of `LinearizeSpline` against E over the measured levels.
 
     Returns
     -------
@@ -80,9 +78,9 @@ def check(centers, values, grid, lnG, gain):
     E = np.exp(np.linspace(np.log(low), np.log(high), 5000))
     g = np.exp(curve(np.log(E)) / 100)
     image = afwImage.ImageD(len(E), 1)
-    image.array[0, :] = E * g / gain
+    image.array[0, :] = E * g
     LinearizeSpline()(image, coeffs=np.concatenate([centers, values]), gain=1.0)
-    error = np.abs(image.array[0, :] * gain / E - 1)
+    error = np.abs(image.array[0, :] / E - 1)
     return error[E >= CHECK_LEVEL].max(), error.max()
 
 
@@ -91,18 +89,19 @@ def makeLinearizer(detector, grid, curve):
     linearizer.fromDetector(detector)
     linearizer.override = True
     linearizer.hasLinearity = True
+    linearizer.linearityUnits = "electron"
     worst = np.zeros(2)
     for amp in detector:
         name = amp.getName()
-        centers, values = nodes(grid, curve[int(name)], amp.getGain())
-        worst = np.maximum(worst, check(centers, values, grid, curve[int(name)], amp.getGain()))
+        centers, values = nodes(grid, curve[int(name)])
+        worst = np.maximum(worst, check(centers, values, grid, curve[int(name)]))
         linearizer.linearityType[name] = "Spline"
         linearizer.linearityCoeffs[name] = np.concatenate([centers, values])
         linearizer.inputGain[name] = amp.getGain()
-        # Measured range: true and observed levels [ADU]; no per-point fit products.
+        # Measured range: true and observed levels [e-]; no per-point fit products.
         ok = np.isfinite(curve[int(name)])
-        linearizer.inputAbscissa[name] = grid[ok] / amp.getGain()
-        linearizer.inputOrdinate[name] = grid[ok] * np.exp(curve[int(name)][ok] / 100) / amp.getGain()
+        linearizer.inputAbscissa[name] = grid[ok]
+        linearizer.inputOrdinate[name] = grid[ok] * np.exp(curve[int(name)][ok] / 100)
         linearizer.inputMask[name] = np.ones(ok.sum(), dtype=bool)
         linearizer.inputGroupingIndex[name] = np.zeros(ok.sum(), dtype=int)
         linearizer.inputNormalization[name] = np.ones(ok.sum())
@@ -111,8 +110,8 @@ def makeLinearizer(detector, grid, curve):
             getattr(linearizer, field)[name] = np.array([])
         linearizer.fitChiSq[name] = np.nan
         linearizer.fitResidualsSigmaMad[name] = np.nan
-        linearizer.linearityTurnoff[name] = grid[ok][-1] / amp.getGain()
-        linearizer.linearityMaxSignal[name] = grid[ok][-1] / amp.getGain()
+        linearizer.linearityTurnoff[name] = grid[ok][-1]
+        linearizer.linearityMaxSignal[name] = grid[ok][-1]
     if worst[0] > CHECK_TOLERANCE:
         raise RuntimeError(f"{detector.getName()}: Spline differs from the curve by {worst[0]:.2e} "
                            f"above {CHECK_LEVEL:.0f} e-")
