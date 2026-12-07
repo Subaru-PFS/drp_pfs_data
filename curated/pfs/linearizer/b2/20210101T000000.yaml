@@ -9165,7 +9165,7 @@ metadata: !<lsst.daf.base.PropertyList>
   - ''
 - - CALIB_ID
   - String
-  - instrument=pfs detectorName=b2 detector=3 calibDate=2026-12-07T08:23:04.283001
+  - instrument=pfs detectorName=b2 detector=3 calibDate=2026-12-07T11:00:17.169364
   - ''
 - - SEQFILE
   - Undef
@@ -9201,7 +9201,7 @@ metadata: !<lsst.daf.base.PropertyList>
   - ''
 - - CALIBDATE
   - String
-  - '2026-12-01T00:00:00'
+  - '2021-01-01T00:00:00'
   - ''
 - - CALIB_CREATION_DATE
   - String
@@ -9209,5 +9209,5 @@ metadata: !<lsst.daf.base.PropertyList>
   - ''
 - - CALIB_CREATION_TIME
   - String
-  - '08:23:04.283001'
+  - '11:00:17.169364'
   - ''

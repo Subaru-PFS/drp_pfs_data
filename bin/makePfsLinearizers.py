@@ -29,7 +29,7 @@ import lsst.afw.image as afwImage
 
 CAMERAS = ("b1", "b2", "b3", "b4", "r1", "r2", "r3", "r4")
 CURVE = "curve_f0.03"
-VALID_START = "2026-12-01T00:00:00"
+VALID_START = "2021-01-01T00:00:00"
 LOW_ELECTRONS = (5.0, 15.0, 30.0)  # nodes below the measured range [e-]
 TOP_ELECTRONS = (40000.0, 60000.0, 100000.0, 150000.0)  # nodes above the measured range [e-]
 CHECK_LEVEL = 300.0  # [e-]
